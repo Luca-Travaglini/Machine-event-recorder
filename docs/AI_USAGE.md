@@ -1,30 +1,15 @@
-# AI Tools Usage Log — Machine Event Recorder (ESP 2026–27)
+# AI Tools Usage
 
-Running log of AI assistance used during design, implementation, and verification, to be summarized in the final report (Assignment §5.1).
+During this project I used **Gemini (Web)** and **Google Antigravity IDE** as support tools for design discussion, incremental code drafting, and testing. Every architectural decision and constraint was defined by me beforehand, and I reviewed and tested all generated code step by step.
 
-## Tools Used
-- **Gemini (Web):** Architectural brainstorming, design trade-off analysis, project layout, and planning review.
-- **Google Antigravity IDE (Gemini 4 Neon / Carbon):** Workspace analysis of C++ lecture materials (`PROJECT_CONTEXT.md`), step-by-step planning (`/plan`), and incremental C++17 implementation under strict constraints.
-
-## Phase 0 — Context Extraction & Architecture Planning
-- **What AI was used for:**
-  - Extracting a verified baseline of C++ constructs taught in the course (`PROJECT_CONTEXT.md`) to keep the codebase aligned with course style and avoid forbidden constructs (e.g., C++ lambdas).
-  - Evaluating design alternatives (free functions vs. functor classes for `std::thread`, bounded ring buffer with `head_`/`tail_` + `done_` vs. retention cursors, `int` vs. `std::size_t` for window indices, Pitchfork layout with CMake, automated `output/` cleanup via `<filesystem>` + `std::error_code`).
-- **How I reviewed and adapted it:**
-  - Reviewed and approved each design choice individually (recorded in `docs/DESIGN_DECISIONS.md`), chose functor classes with `head_`/`tail_` naming and Order A for `Writer`, rejected external C test frameworks (Unity) in favor of pure C++ unit tests with CMake/CTest, and enforced the zero-lambda rule.
+## Planning & Setup
+Before writing any code, I used Gemini to compare a few design options for the recorder (such as free functions vs. functor classes for `std::thread`, how to structure the circular buffer, and how to organize the project with CMake). I chose the final architecture myself—keeping the implementation aligned with the C++ concepts covered in class, avoiding lambdas and exceptions, and organizing the work into the three development steps suggested by the assignment.
 
 ## Step 1 — Publish and Detect
-- **Parts assisted:** *(fill after Step 1)*
-- **Verification & adaptations:** *(how you reviewed the code, what you modified, and CTest/manual test results)*
+I asked Antigravity IDE to draft an implementation plan for Step 1 only, based on the design choices I had already set. Before letting it generate code, I reviewed the plan and adjusted a few details (for example, keeping the member declaration order in `CircularBuffer` consistent with our course notes). The tool then helped me write the initial project structure (`CMakeLists.txt`, `ConfigLoader`, `CircularBuffer`, `Sampler`, the initial `Detector`, and unit tests for the buffer). During my review of the generated files, I had `ConfigLoader` simplified because the first version was overly verbose (removing unnecessary parsing helpers and simplifying the `output/` cleanup), and checked that no lambdas or extra constructs were introduced. Finally, I verified that the project compiled cleanly and ran both the unit tests and a few manual inputs to confirm rising-edge detection and clean shutdown.
 
 ## Step 2 — Complete and Save
-- **Parts assisted:** *(fill after Step 2)*
-- **Verification & adaptations:** *(fill after Step 2)*
+*(To be filled after Step 2)*
 
 ## Step 3 — Verification Scenarios (A, B, C)
-- **Parts assisted:** *(fill after Step 3)*
-- **Verification & adaptations:** *(fill after Step 3)*
-
-## Step 4 — Optional Extension (Two Sensors)
-- **Parts assisted:** *(fill if implemented)*
-- **Verification & adaptations:** *(fill if implemented)*
+*(To be filled after Step 3)*
