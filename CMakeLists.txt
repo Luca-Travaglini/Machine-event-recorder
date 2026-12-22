@@ -46,30 +46,16 @@ target_compile_options(recorder PRIVATE
     -Wpedantic
 )
 
-add_custom_target(scenario_a
-    COMMAND $<TARGET_FILE:recorder>
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/scenario_a
-            ${CMAKE_CURRENT_SOURCE_DIR}/output/scenario_a
-    DEPENDS recorder
-    COMMENT "Running Scenario A (overlapping windows with slow writer)"
-)
-
-add_custom_target(scenario_b
-    COMMAND $<TARGET_FILE:recorder>
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/scenario_b
-            ${CMAKE_CURRENT_SOURCE_DIR}/output/scenario_b
-    DEPENDS recorder
-    COMMENT "Running Scenario B (start and end-of-signal truncation)"
-)
-
-add_custom_target(scenario_c
-    COMMAND $<TARGET_FILE:recorder>
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/scenario_c
-            ${CMAKE_CURRENT_SOURCE_DIR}/output/scenario_c
-    DEPENDS recorder
-    COMMENT "Running Scenario C (no alarms)"
-)
-
-add_custom_target(scenarios
-    DEPENDS scenario_a scenario_b scenario_c
-)
+file(GLOB SCENARIO_DIRS LIST_DIRECTORIES true "${CMAKE_SOURCE_DIR}/tests/scenarios/*")
+foreach(SCENARIO_DIR ${SCENARIO_DIRS})
+    if(IS_DIRECTORY "${SCENARIO_DIR}")
+        get_filename_component(SCENARIO_NAME "${SCENARIO_DIR}" NAME)
+        add_custom_target(${SCENARIO_NAME}
+            COMMAND ${CMAKE_COMMAND} -E rm -rf "${CMAKE_SOURCE_DIR}/output"
+            COMMAND $<TARGET_FILE:recorder> "${SCENARIO_DIR}"
+            DEPENDS recorder
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            COMMENT "Running ${SCENARIO_NAME}"
+        )
+    endif()
+endforeach()

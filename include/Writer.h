@@ -17,7 +17,7 @@ public:
     void operator()();
 
 private:
-    void write_capture(const Capture& capture) const;
+    bool write_capture(const Capture& capture) const;
 
     std::string output_dir_;
     int write_ms_;

@@ -16,19 +16,16 @@
 #include "Writer.h"
 
 int main(int argc, char* argv[]) {
-    if (argc > 3) {
-        std::cerr << "Usage: " << argv[0] << " [input_dir [output_dir]]\n";
+    if (argc > 2) {
+        std::cerr << "Usage: " << argv[0] << " [input_dir]\n";
         return EXIT_FAILURE;
     }
 
-    const std::filesystem::path input_path{(argc >= 2) ? argv[1] : "."};
-    const std::filesystem::path output_path{
-        (argc == 3) ? std::filesystem::path{argv[2]} : (input_path / "output")};
-
+    const std::filesystem::path input_path{(argc == 2) ? argv[1] : "."};
     const std::string config_path{(input_path / "config.txt").string()};
     const std::string vibrations_path{(input_path / "vibrations.csv").string()};
-    const std::string output_dir{output_path.string()};
-    const std::string events_path{(output_path / "events.csv").string()};
+    const std::string output_dir{"output"};
+    const std::string events_path{(std::filesystem::path{output_dir} / "events.csv").string()};
 
     Config config{};
     if (!load_config(config_path, config)) {
@@ -47,7 +44,8 @@ int main(int argc, char* argv[]) {
     }
 
     const std::size_t buffer_capacity{
-        static_cast<std::size_t>(config.pre_samples + config.post_samples + 1)};
+        static_cast<std::size_t>(config.pre_samples) +
+        static_cast<std::size_t>(config.post_samples) + 1};
     CircularBuffer buffer{buffer_capacity};
     CaptureQueue capture_queue{};
 

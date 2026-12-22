@@ -1,34 +1,12 @@
 #include "Sampler.h"
 
 #include <cmath>
-#include <cstddef>
 #include <iostream>
 #include <sstream>
+#include <string>
 #include <thread>
 
 #include "Types.h"
-
-namespace {
-
-bool is_whitespace(char ch) {
-    return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
-}
-
-std::string trim(const std::string& text) {
-    std::size_t start{0};
-    while (start < text.size() && is_whitespace(text[start])) {
-        ++start;
-    }
-
-    std::size_t end{text.size()};
-    while (end > start && is_whitespace(text[end - 1])) {
-        --end;
-    }
-
-    return text.substr(start, end - start);
-}
-
-}  // namespace
 
 Sampler::Sampler(const std::string& csv_path,
                  int sample_ms,
@@ -69,16 +47,15 @@ void Sampler::operator()() {
 bool Sampler::read_next_value(std::ifstream& in, double& out_value) const {
     std::string line{};
     while (std::getline(in, line)) {
-        const std::string cleaned{trim(line)};
-        if (cleaned.empty()) {
+        if (line.find_first_not_of(" \t\r") == std::string::npos) {
             continue;
         }
 
-        std::istringstream iss{cleaned};
+        std::istringstream iss{line};
         double parsed{0.0};
         char trailing{'\0'};
         if (!(iss >> parsed) || (iss >> trailing) || !std::isfinite(parsed)) {
-            std::cerr << "Error: invalid numeric sample '" << cleaned
+            std::cerr << "Error: invalid numeric sample '" << line
                       << "' in '" << csv_path_ << "'.\n";
             return false;
         }

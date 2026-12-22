@@ -25,12 +25,13 @@ void Writer::operator()() {
             std::this_thread::sleep_for(std::chrono::milliseconds{write_ms_});
         }
 
-        write_capture(capture);
-        logger_.log(EventType::saved, capture.alarm_id, capture.trigger_index);
+        if (write_capture(capture)) {
+            logger_.log(EventType::saved, capture.alarm_id, capture.trigger_index);
+        }
     }
 }
 
-void Writer::write_capture(const Capture& capture) const {
+bool Writer::write_capture(const Capture& capture) const {
     std::ostringstream filename{};
     filename << "capture_" << capture.alarm_id << ".csv";
     const std::filesystem::path file_path{
@@ -38,12 +39,23 @@ void Writer::write_capture(const Capture& capture) const {
 
     std::ofstream out{file_path};
     if (!out.is_open()) {
-        std::cerr << "Error: unable to write capture file '" << file_path.string() << "'.\n";
-        return;
+        std::cerr << "Error: unable to write capture file '"
+                  << file_path.string() << "'.\n";
+        return false;
     }
 
     out << "sample_index,value\n";
     for (const Sample& sample : capture.samples) {
         out << sample.sample_index << ',' << sample.value << '\n';
     }
+
+    out.flush();
+    out.close();
+    if (out.fail()) {
+        std::cerr << "Error: failed while saving capture file '"
+                  << file_path.string() << "'.\n";
+        return false;
+    }
+
+    return true;
 }

@@ -44,23 +44,23 @@ cmake --build build
 # Default: reads ./config.txt and ./vibrations.csv, writes to ./output/
 ./build/recorder
 
-# Custom input directory: writes to <input_dir>/output/
+# Custom input directory: reads <input_dir>/config.txt and <input_dir>/vibrations.csv, writes to ./output/
 ./build/recorder <input_dir>
-
-# Separate input and output directories (keeps <input_dir> clean)
-./build/recorder <input_dir> <output_dir>
 ```
+
+Start each manual run with an empty `output/` directory.
 
 ### 3. Run Verification Scenarios
 
-Pre-configured scenarios write cleanly into `output/scenario_a/`, `output/scenario_b/`, and `output/scenario_c/`:
+Each scenario target cleans `output/` automatically and runs `recorder` on its fixture:
 
 ```bash
 make -C build scenario_a   # Overlapping windows with slow writer
 make -C build scenario_b   # Start-of-signal and EOF truncation
 make -C build scenario_c   # No alarms (header-only events.csv)
-make -C build scenarios    # Run all three scenarios
 ```
+
+Adding a new subdirectory under `tests/scenarios/` and re-running `cmake -S . -B build` registers its `make` target automatically.
 
 ## Input & Output Files
 
@@ -68,8 +68,8 @@ make -C build scenarios    # Run all three scenarios
 | :--- | :--- | :--- |
 | `config.txt` | `<input_dir>/` | `key=value` lines: `threshold` (`> 0`), `pre_samples` (`>= 0`), `post_samples` (`>= 0`), `sample_ms` (`> 0`), `write_ms` (`>= 0`). |
 | `vibrations.csv` | `<input_dir>/` | Header `value`, followed by one finite real number per line (first row is sample `0`). |
-| `capture_<id>.csv` | `<output_dir>/` | Header `sample_index,value`, one file per alarm (`id` starting at `1`) in ascending index order. |
-| `events.csv` | `<output_dir>/` | Header `event,alarm_id,trigger_index,elapsed_ms`, logging `alarm`, `ready`, `write_start`, and `saved` in causal order. |
+| `capture_<id>.csv` | `output/` | Header `sample_index,value`, one file per alarm (`id` starting at `1`) in ascending index order. |
+| `events.csv` | `output/` | Header `event,alarm_id,trigger_index,elapsed_ms`, logging `alarm`, `ready`, `write_start`, and `saved` in causal order. |
 
 ## Project Layout
 
