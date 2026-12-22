@@ -1,0 +1,5 @@
+threshold=5.0
+pre_samples=2
+post_samples=3
+sample_ms=25
+write_ms=500

@@ -50,16 +50,16 @@ bool load_config(const std::string& file_path, Config& out_config) {
     return true;
 }
 
-bool prepare_output_dir(const std::string& base_dir) {
-    const std::filesystem::path output_dir{std::filesystem::path{base_dir} / "output"};
+bool prepare_output_dir(const std::string& output_dir) {
+    const std::filesystem::path dir_path{output_dir};
     std::error_code ec{};
 
-    std::filesystem::remove_all(output_dir, ec);
+    std::filesystem::remove_all(dir_path, ec);
     if (!ec) {
-        std::filesystem::create_directories(output_dir, ec);
+        std::filesystem::create_directories(dir_path, ec);
     }
     if (ec) {
-        std::cerr << "Error: failed to prepare '" << output_dir.string()
+        std::cerr << "Error: failed to prepare '" << dir_path.string()
                   << "': " << ec.message() << '\n';
         return false;
     }

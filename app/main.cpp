@@ -16,24 +16,26 @@
 #include "Writer.h"
 
 int main(int argc, char* argv[]) {
-    if (argc > 2) {
-        std::cerr << "Usage: " << argv[0] << " [base_dir]\n";
+    if (argc > 3) {
+        std::cerr << "Usage: " << argv[0] << " [input_dir [output_dir]]\n";
         return EXIT_FAILURE;
     }
 
-    const std::string base_dir{(argc == 2) ? argv[1] : "."};
-    const std::filesystem::path base_path{base_dir};
-    const std::string config_path{(base_path / "config.txt").string()};
-    const std::string vibrations_path{(base_path / "vibrations.csv").string()};
-    const std::string output_dir{(base_path / "output").string()};
-    const std::string events_path{(base_path / "output" / "events.csv").string()};
+    const std::filesystem::path input_path{(argc >= 2) ? argv[1] : "."};
+    const std::filesystem::path output_path{
+        (argc == 3) ? std::filesystem::path{argv[2]} : (input_path / "output")};
+
+    const std::string config_path{(input_path / "config.txt").string()};
+    const std::string vibrations_path{(input_path / "vibrations.csv").string()};
+    const std::string output_dir{output_path.string()};
+    const std::string events_path{(output_path / "events.csv").string()};
 
     Config config{};
     if (!load_config(config_path, config)) {
         return EXIT_FAILURE;
     }
 
-    if (!prepare_output_dir(base_dir)) {
+    if (!prepare_output_dir(output_dir)) {
         return EXIT_FAILURE;
     }
 

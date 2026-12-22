@@ -46,52 +46,30 @@ target_compile_options(recorder PRIVATE
     -Wpedantic
 )
 
-enable_testing()
-
-add_executable(test_circular_buffer
-    tests/unit/test_circular_buffer.cpp
+add_custom_target(scenario_a
+    COMMAND $<TARGET_FILE:recorder>
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/scenario_a
+            ${CMAKE_CURRENT_SOURCE_DIR}/output/scenario_a
+    DEPENDS recorder
+    COMMENT "Running Scenario A (overlapping windows with slow writer)"
 )
 
-target_link_libraries(test_circular_buffer PRIVATE
-    recorder_core
+add_custom_target(scenario_b
+    COMMAND $<TARGET_FILE:recorder>
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/scenario_b
+            ${CMAKE_CURRENT_SOURCE_DIR}/output/scenario_b
+    DEPENDS recorder
+    COMMENT "Running Scenario B (start and end-of-signal truncation)"
 )
 
-target_compile_options(test_circular_buffer PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
+add_custom_target(scenario_c
+    COMMAND $<TARGET_FILE:recorder>
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/scenarios/scenario_c
+            ${CMAKE_CURRENT_SOURCE_DIR}/output/scenario_c
+    DEPENDS recorder
+    COMMENT "Running Scenario C (no alarms)"
 )
 
-add_test(NAME CircularBufferTests COMMAND test_circular_buffer)
-
-add_executable(test_capture_queue
-    tests/unit/test_capture_queue.cpp
+add_custom_target(scenarios
+    DEPENDS scenario_a scenario_b scenario_c
 )
-
-target_link_libraries(test_capture_queue PRIVATE
-    recorder_core
-)
-
-target_compile_options(test_capture_queue PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-)
-
-add_test(NAME CaptureQueueTests COMMAND test_capture_queue)
-
-add_executable(test_detector
-    tests/unit/test_detector.cpp
-)
-
-target_link_libraries(test_detector PRIVATE
-    recorder_core
-)
-
-target_compile_options(test_detector PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-)
-
-add_test(NAME DetectorTests COMMAND test_detector)

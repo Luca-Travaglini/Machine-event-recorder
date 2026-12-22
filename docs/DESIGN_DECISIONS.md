@@ -1,49 +1,55 @@
-# DESIGN_DECISIONS.md — Machine Event Recorder (ESP 2026–27)
+# Design Decisions — Machine Event Recorder
 
-This document records the approved architectural and implementation decisions for the *Machine Event Recorder* project, complementing `PROJECT_CONTEXT.md` and `assignment_ESP_2026.pdf`.
+This document summarizes the key architectural, concurrency, and tooling decisions made for the **Machine Event Recorder** (ESP 2026–27).
 
-## 1. Scope & Incremental Roadmap
-- **Phase A (Base Version — 3 Worker Threads):** Implement and verify the complete 3-thread architecture (`Sampler`, `Detector`, `Writer`) across Scenarios A, B, and C before touching the optional extension.
-  - **Step 1 — Publish and detect:** `Types`, `ConfigLoader`, `CircularBuffer`, `Sampler`, initial `Detector` (rising-edge detection + clean end-of-input shutdown), `CMakeLists.txt`, and unit tests for `CircularBuffer`.
-  - **Step 2 — Complete and save:** `CaptureQueue`, `EventLogger`, `Writer`, full `Detector` window capture/finalization, and unit tests for `CaptureQueue`.
-  - **Step 3 — Verify overlapping windows & Scenarios A, B, C:** End-to-end test fixtures in `tests/scenarios/scenario_{a,b,c}/`, verification against assignment tables, clean `-Wall -Wextra -Wpedantic` Linux C++17 build, and `README.md`.
-- **Phase B (Optional Extension — Step 4, ONLY after Phase A is verified):** Extend cleanly to 4 threads with `temperature.csv` (reusing `Sampler` and `CircularBuffer`).
+## 1. Development Roadmap
 
-## 2. Approved Library Gaps (from `PROJECT_CONTEXT.md` §4)
-1. **Gap 1 (`<fstream>`):** Approved (`std::ifstream`, `std::ofstream`).
-2. **Gap 2 (`<chrono>`):** Approved (`std::chrono::steady_clock::now()`, `time_point`, `duration_cast<milliseconds>`, `std::this_thread::sleep_until`).
-3. **Gap 3 (`std::getline` + `std::istringstream`):** Approved — minimal parsing (relying on the assignment's valid-format guarantee, checking file open and basic parameter validity via `bool` returns, **zero `try`/`catch` exceptions**).
-4. **Gap 4 (`<filesystem>`):** Approved — use `std::filesystem` with `std::error_code` (no exceptions) at startup in `main()` to create `<base_dir>/output/` if missing and remove any existing files inside it before launching threads.
+The project is structured in two phases so the core 3-thread architecture is fully verified before adding any optional extensions:
 
-## 3. Core Architecture & Coding Choices
-- **STRICTLY NO LAMBDAS:** Never use lambda expressions anywhere (threads, `condition_variable::wait`, STL algorithms, or tests).
-- **Worker Thread Style (Functor Classes):** `Sampler`, `Detector`, and `Writer` are separate OOP classes (`include/*.h` + `src/*.cpp`) exposing `void operator()()` and breaking internal logic into small private helper methods.
-  - Shared monitors/config are stored as reference members initialized in the constructor.
-  - Non-copyable objects (`std::ifstream`, `std::ofstream`) are created as local variables inside `operator()()`, never as functor members.
-  - Launch threads with brace initialization (`std::thread t{Sampler{...}};`) to avoid the Most Vexing Parse, and `join()` all workers in `main()`.
-- **CLI Base Directory:** Default to current directory (`.`), with an optional base directory passed via `argv[1]` (`int main(int argc, char* argv[])`). Output is always generated inside `<base_dir>/output/`.
-- **Types (`include/Types.h`):**
-  - Minimal base structs: `Sample { int sample_index; double value; }`, `Capture { int alarm_id; int trigger_index; std::vector<Sample> samples; }`, `Config`, and `enum class EventType { alarm, ready, write_start, saved };`.
-  - **Hybrid Integer Policy:** Use `int` for domain values (`sample_index`, `pre_samples`, `post_samples`, `alarm_id`, `sample_ms`, `write_ms`) to avoid unsigned underflow on `k - P`; use `std::size_t` for internal `CircularBuffer` vector indexing (`capacity_`, `head_`, `tail_`, `count_`).
-- **`CircularBuffer` (Bounded Monitor):**
-  - Classic bounded ring buffer (`std::vector<Sample>`, capacity `P + Q + 1`), using **`head_`** (consumer index) and **`tail_`** (producer index), `count_`, `done_`, `mutex_`, `not_full_`, `not_empty_`.
-  - Explicit `while` loops for waits (never `if`, never lambdas); `set_done()` sets `done_ = true` and calls `notify_all()`.
-  - `Detector` consumes each sample once in ascending order, keeps a local history of the last `P` samples for pre-trigger, and updates all active open windows in a `std::vector`.
-- **`CaptureQueue` (Unbounded FIFO Monitor):**
-  - `std::queue<Capture>`, `mutex_`, `not_empty_`, `done_`.
-  - `try_pop(Capture& out)` waits with `while (queue_.empty() && !done_)`, then atomically reads `front()` and calls `pop()` inside the same lock before returning `true`; returns `false` only when `queue_.empty() && done_`.
-- **`EventLogger` (Synchronized CSV Monitor):**
-  - Owns `std::mutex` + `std::lock_guard<std::mutex>`, accepts `EventType`, writes `<base_dir>/output/events.csv` header at startup and rows `event,alarm_id,trigger_index,elapsed_ms` using `steady_clock`.
-- **`Writer` Sequence (Order A):**
-  - `log(EventType::write_start)` -> *(outside all locks)* `sleep_for(write_ms)` -> *(outside all locks)* write `<base_dir>/output/capture_<id>.csv` -> `log(EventType::saved)`.
+| Phase / Step | Scope |
+| :--- | :--- |
+| **Phase A — Step 1** | Pitchfork layout, CMake setup, `Types`, `ConfigLoader`, bounded `CircularBuffer`, `Sampler`, and initial rising-edge `Detector`. |
+| **Phase A — Step 2** | `CaptureQueue`, `EventLogger`, full overlapping-window `Detector`, `Writer`, and 3-thread `app/main.cpp`. |
+| **Phase A — Step 3** | Separated `<input_dir> [output_dir]` CLI, read-only Scenario A/B/C fixtures, CMake/Make scenario targets (`output/scenario_{a,b,c}`), and documentation. |
+| **Phase B — Step 4** | *(Optional, after Phase A)* Four-thread extension adding `temperature.csv` by reusing `Sampler` and `CircularBuffer`. |
 
-## 4. Directory Layout, Build System & Testing
-- **Pitchfork Layout (zero `external/` folder):**
-  - `app/main.cpp` (entry point only)
-  - `include/*.h` (`Types.h`, `ConfigLoader.h`, `CircularBuffer.h`, `CaptureQueue.h`, `EventLogger.h`, `Sampler.h`, `Detector.h`, `Writer.h`)
-  - `src/*.cpp` (compiled into a reusable CMake static library `recorder_core`)
-  - `tests/unit/` (pure C++ unit tests using `test_support.h` `check(...)` helper, registered with CTest — no Unity/external frameworks)
-  - `tests/scenarios/scenario_{a,b,c}/` (`config.txt` + `vibrations.csv`)
-  - `docs/` (`DESIGN_DECISIONS.md`, `AI_USAGE.md`, final report)
-  - `build/` (out-of-source CMake build directory, excluded from Git)
-- **Build System:** `CMakeLists.txt` targeting C++17 (`CMAKE_CXX_STANDARD 17`, `CMAKE_CXX_STANDARD_REQUIRED ON`, `CMAKE_CXX_EXTENSIONS OFF`), `-Wall -Wextra -Wpedantic`, `find_package(Threads REQUIRED)`, `enable_testing()`.
+## 2. Language Baseline & Approved Standard Library Additions
+
+Code strictly targets portable Linux **C++17** (`-Wall -Wextra -Wpedantic`, zero warnings) and stays aligned with the course baseline. Only minimal standard-library facilities required by the specification were added:
+
+| Addition | Purpose |
+| :--- | :--- |
+| `<fstream>` (`std::ifstream`, `std::ofstream`) | Incremental CSV reading and capture/event file writing. |
+| `<chrono>` (`steady_clock`, `duration_cast`, `sleep_until`) | Drift-free periodic sample replay and monotonic millisecond event timestamps. |
+| `std::getline` + `std::istringstream` | Clean line-based `config.txt` and CSV parsing without throwing exceptions. |
+| `<filesystem>` with `std::error_code` | Non-throwing creation and cleanup of `<output_dir>` before launching threads. |
+| `<deque>` (`std::deque<Sample>`) | Constant-time `push_back`/`pop_front` rolling pre-trigger history inside `Detector`. |
+
+## 3. Coding Style & Concurrency Constraints
+
+| Decision | Rationale |
+| :--- | :--- |
+| **Zero C++ lambdas** | Enforces course coding style everywhere (`app/`, `include/`, `src/`). Threads use functor classes and condition variables use explicit `while` loops. |
+| **Zero exceptions (`try`/`catch`/`throw`)** | Keeps error handling simple and uniform via `bool` return values, `std::error_code`, and `std::cerr` diagnostics. |
+| **Functor worker classes (`Sampler`, `Detector`, `Writer`)** | Encapsulates thread state and helper methods cleanly in OOP classes exposing `void operator()()`. Launched with brace initialization (`std::thread t{Worker{...}};`) to prevent the Most Vexing Parse. |
+| **Local file streams inside worker methods** | Keeps worker functors copyable for `std::thread` construction (non-copyable `std::ifstream`/`std::ofstream` objects are never stored as functor members). |
+| **Hybrid integer policy** | Uses `int` for domain quantities (`sample_index`, `pre_samples`, `post_samples`, `alarm_id`, `sample_ms`, `write_ms`) to avoid unsigned underflow on `k - P`, and `std::size_t` for internal buffer/container indexing. |
+| **Monitor lifetime & clean joins** | `EventLogger`, `CircularBuffer`, and `CaptureQueue` are constructed in `main()` before spawning threads, and all three threads are joined before `main()` exits (no `detach()`). |
+
+## 4. Synchronization & Data-Flow Design
+
+| Component | Decision | Rationale |
+| :--- | :--- | :--- |
+| **`CircularBuffer`** | Fixed-size `std::vector<Sample>` of capacity `P + Q + 1`, with `capacity_` declared before `buffer_`, `head_` (consumer), `tail_` (producer), `count_`, `done_`, `mutex_`, `not_full_`, and `not_empty_`. | Matches course member-ordering convention (zero `-Wreorder` warnings), prevents premature overwrites via blocking `while` waits, and drains cleanly when `set_done()` calls `notify_all()`. |
+| **`Detector`** | Consumes each sample once, maintains a rolling `std::deque<Sample>` of size `P` and a `std::vector` of simultaneous `OpenCapture` windows, and logs `ready` **before** `capture_queue_.push(...)`. | Supports arbitrary overlapping alarms, immediate completion when `Q == 0`, EOF truncation flush, and guarantees `ready` always precedes `write_start` in `events.csv`. |
+| **`CaptureQueue`** | Unbounded FIFO monitor wrapping `std::queue<Capture>`, `done_`, `mutex_`, and `not_empty_` (non-copyable). | Accepts completed captures immediately even when writing is slow; `try_pop` atomically copies `front()` and pops under one lock, exiting only when both empty and closed. |
+| **`EventLogger`** | Non-copyable monitor owning `std::ofstream`, `start_time_`, and `std::mutex`; writes header at startup and computes `steady_clock::now()` inside the lock. | Guarantees thread-safe CSV rows, monotonic non-decreasing timestamps, and a valid header-only `events.csv` on no-alarm runs. |
+| **`Writer` (Order A)** | `log(write_start)` → *(unlocked)* `sleep_for(write_ms)` → *(unlocked)* write `capture_<id>.csv` → `log(saved)`. | Keeps all slow I/O and simulated disk latency strictly outside mutexes so sampling and detection proceed concurrently. |
+
+## 5. CLI, Directory Layout & Verification Workflow
+
+| Decision | Rationale |
+| :--- | :--- |
+| **Pitchfork layout without `external/`** | Clean separation between entry point (`app/`), public APIs (`include/`), core static library (`src/` → `recorder_core`), and scenario fixtures (`tests/scenarios/`), with zero third-party dependencies. |
+| **CLI `[input_dir [output_dir]]`** | Preserves the zero-argument default (`.` → `./output/`) and single-argument `<input_dir>` → `<input_dir>/output/`, while allowing an explicit `<output_dir>` so input fixtures remain read-only. |
+| **CMake/Make scenario targets** | `make -C build scenario_a/b/c` and `make -C build scenarios` execute the compiled `recorder` against read-only fixtures in `tests/scenarios/` and write reproducible results to `output/scenario_{a,b,c}/` (git-ignored). |
