@@ -29,30 +29,15 @@ flowchart LR
 
 ## Quick Start
 
-### 1. Build
+### 1. Build (once)
 
 Requires Linux, CMake 3.16+, and a C++17 compiler (`g++`).
 
 ```bash
-cmake -S . -B build
-cmake --build build
+cmake -S . -B build && cmake --build build
 ```
 
-### 2. Run
-
-```bash
-# Default: reads ./config.txt and ./vibrations.csv, writes to ./output/
-./build/recorder
-
-# Custom input directory: reads <input_dir>/config.txt and <input_dir>/vibrations.csv, writes to ./output/
-./build/recorder <input_dir>
-```
-
-Start each manual run with an empty `output/` directory.
-
-### 3. Run Verification Scenarios
-
-Each scenario target cleans `output/` automatically and runs `recorder` on its fixture:
+### 2. Run Built-In Scenarios (`make`)
 
 ```bash
 make -C build scenario_a   # Overlapping windows with slow writer
@@ -60,7 +45,41 @@ make -C build scenario_b   # Start-of-signal and EOF truncation
 make -C build scenario_c   # No alarms (header-only events.csv)
 ```
 
-Adding a new subdirectory under `tests/scenarios/` and re-running `cmake -S . -B build` registers its `make` target automatically.
+Each `make` target runs one test at a time, automatically clears `./output/` and writes results into `./output/<scenario_name>/`, and does not recompile C++ code unless source files changed.
+
+### 3. Run Custom / External Tests
+
+#### Option A — Inside `tests/` (uses `make`, auto-cleans `./output/`)
+
+1. Create or copy a folder `tests/<test_name>/` containing `config.txt` and `vibrations.csv` (avoid spaces and reserved Make/CMake target names such as `all`, `clean`, `install`, `help`, or `recorder`).
+2. Re-configure CMake once to register the new target, then run it with `make`:
+
+```bash
+cmake -S . -B build
+make -C build <test_name>
+```
+
+#### Option B — External Folder Anywhere on Disk (no copying, manual run)
+
+Suppose you have a test folder `~/my_test` (i.e., `/home/<user>/my_test`) anywhere on disk outside the project, containing the two required input files:
+
+```text
+~/my_test/
+├── config.txt        # threshold, pre_samples, post_samples, sample_ms, write_ms
+└── vibrations.csv    # sensor samples
+```
+
+From the project root (e.g., `~/project_ESP`), run:
+
+```bash
+rm -rf output && ./build/recorder ~/my_test
+```
+
+- **Input read from:** `~/my_test/config.txt` and `~/my_test/vibrations.csv`.
+- **Output written to:** `./output/my_test/` inside the project root (`output/my_test/events.csv` and any `output/my_test/capture_*.csv`).
+- **Why `rm -rf output` is needed:** when run manually (without `make`), `recorder` only creates the target output folder if missing and does not remove leftover files from a previous run.
+- **No-argument shortcut:** if `config.txt` and `vibrations.csv` are placed directly in the project root, run `rm -rf output && ./build/recorder` (writes directly to `./output/`).
+- **Paths with spaces:** wrap the path in double quotes using `$HOME` (for example, `rm -rf output && ./build/recorder "$HOME/my test"`).
 
 ## Input & Output Files
 
@@ -68,8 +87,8 @@ Adding a new subdirectory under `tests/scenarios/` and re-running `cmake -S . -B
 | :--- | :--- | :--- |
 | `config.txt` | `<input_dir>/` | `key=value` lines: `threshold` (`> 0`), `pre_samples` (`>= 0`), `post_samples` (`>= 0`), `sample_ms` (`> 0`), `write_ms` (`>= 0`). |
 | `vibrations.csv` | `<input_dir>/` | Header `value`, followed by one finite real number per line (first row is sample `0`). |
-| `capture_<id>.csv` | `output/` | Header `sample_index,value`, one file per alarm (`id` starting at `1`) in ascending index order. |
-| `events.csv` | `output/` | Header `event,alarm_id,trigger_index,elapsed_ms`, logging `alarm`, `ready`, `write_start`, and `saved` in causal order. |
+| `capture_<id>.csv` | `output/<input_name>/` (or `output/`) | Header `sample_index,value`, one file per alarm (`id` starting at `1`) in ascending index order. |
+| `events.csv` | `output/<input_name>/` (or `output/`) | Header `event,alarm_id,trigger_index,elapsed_ms`, logging `alarm`, `ready`, `write_start`, and `saved` in causal order. |
 
 ## Project Layout
 
@@ -81,8 +100,10 @@ Adding a new subdirectory under `tests/scenarios/` and re-running `cmake -S . -B
 │   └── main.cpp               # CLI parsing, setup, and thread lifecycle
 ├── include/                   # Public headers (Types, ConfigLoader, monitors, workers)
 ├── src/                       # Implementations compiled into recorder_core
-├── tests/
-│   └── scenarios/             # Read-only Scenario A, B, and C input fixtures
+├── tests/                     # Read-only Scenario A, B, C and custom input fixtures
+│   ├── scenario_a/
+│   ├── scenario_b/
+│   └── scenario_c/
 ├── output/                    # Generated runtime outputs (git-ignored)
 └── docs/                      # Architecture decisions and AI usage log
 ```

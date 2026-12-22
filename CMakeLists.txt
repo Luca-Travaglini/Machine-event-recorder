@@ -46,9 +46,9 @@ target_compile_options(recorder PRIVATE
     -Wpedantic
 )
 
-file(GLOB SCENARIO_DIRS LIST_DIRECTORIES true "${CMAKE_SOURCE_DIR}/tests/scenarios/*")
+file(GLOB SCENARIO_DIRS LIST_DIRECTORIES true "${CMAKE_SOURCE_DIR}/tests/*")
 foreach(SCENARIO_DIR ${SCENARIO_DIRS})
-    if(IS_DIRECTORY "${SCENARIO_DIR}")
+    if(IS_DIRECTORY "${SCENARIO_DIR}" AND EXISTS "${SCENARIO_DIR}/config.txt")
         get_filename_component(SCENARIO_NAME "${SCENARIO_DIR}" NAME)
         add_custom_target(${SCENARIO_NAME}
             COMMAND ${CMAKE_COMMAND} -E rm -rf "${CMAKE_SOURCE_DIR}/output"

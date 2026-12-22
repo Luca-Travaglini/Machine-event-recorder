@@ -24,8 +24,21 @@ int main(int argc, char* argv[]) {
     const std::filesystem::path input_path{(argc == 2) ? argv[1] : "."};
     const std::string config_path{(input_path / "config.txt").string()};
     const std::string vibrations_path{(input_path / "vibrations.csv").string()};
-    const std::string output_dir{"output"};
-    const std::string events_path{(std::filesystem::path{output_dir} / "events.csv").string()};
+
+    std::filesystem::path output_path{"output"};
+    if (argc == 2) {
+        const std::filesystem::path norm_input{input_path.lexically_normal()};
+        std::filesystem::path folder_name{norm_input.filename()};
+        if (folder_name.empty()) {
+            folder_name = norm_input.parent_path().filename();
+        }
+        if (!folder_name.empty() && folder_name != "." && folder_name != "..") {
+            output_path /= folder_name;
+        }
+    }
+
+    const std::string output_dir{output_path.string()};
+    const std::string events_path{(output_path / "events.csv").string()};
 
     Config config{};
     if (!load_config(config_path, config)) {

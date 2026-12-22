@@ -6,7 +6,6 @@ build/
 
 # Runtime generated output directories
 output/
-tests/**/output/
 
 # Editor / OS clutter
 .vscode/
@@ -14,7 +13,7 @@ tests/**/output/
 .DS_Store
 Thumbs.db
 
-# Optional: uncomment if you don't want to publish the university PDF or agent config publicly
+# Optional: my personal files
 assignment_ESP_2026.pdf
 AGENTS.md
 PROJECT_CONTEXT.md
