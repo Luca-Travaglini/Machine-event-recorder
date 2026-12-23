@@ -12,16 +12,35 @@ Three worker threads communicate through thread-safe monitors built with `std::m
 
 ```mermaid
 flowchart LR
-    CSV["vibrations.csv"] --> S["Sampler Thread"]
-    S --> CB["CircularBuffer (Bounded)"]
-    CB --> D["Detector Thread"]
+    VIB_CSV["vibrations.csv"] --> S1["Sampler Thread 1 (vibrations)"]
+    S1 --> VB["vib_buffer (CircularBuffer)"]
+    VB --> D["Detector Thread (rising edge on vibrations; alternating try_pop & merge, temp first)"]
+
+    subgraph OPT["Optional (if temperature.csv exists)"]
+        TEMP_CSV["temperature.csv (optional)"] -.-> S2["Sampler Thread 2 (temperature)"]
+        S2 -.-> TB["temp_buffer (CircularBuffer)"]
+    end
+    TB -.-> D
+
     D --> CQ["CaptureQueue (FIFO)"]
-    CQ --> W["Writer Thread"]
-    W --> OUT["capture_id.csv"]
-    D --> EL["EventLogger"]
-    W --> EL
-    EL --> LOG["events.csv"]
+    CQ --> W["Writer Thread (sleeps write_ms & writes CSV outside locks)"]
+
+    D -->|"alarm, ready"| EL["EventLogger (mutex)"]
+    W -->|"write_start, saved"| EL
+
+    subgraph OUT["output/ (or output/&lt;name&gt;/)"]
+        CAP["capture_&lt;id&gt;.csv (3 cols with temp, else 2 cols)"]
+        LOG["events.csv"]
+    end
+
+    W --> CAP
+    EL --> LOG
+
+    style OPT fill:none,stroke-dasharray: 5 5
+    style OUT fill:none
 ```
+
+*Solid arrows show the 3-thread base mode; the dashed branch enables automatically when `temperature.csv` is present (4-thread mode). `Detector` drains both buffers to EOF before calling `set_done()` on `CaptureQueue`.*
 
 - **Sampler:** Replays samples on `std::chrono::steady_clock` at the configured sampling interval and signals end-of-input. When `temperature.csv` is present in `<input_dir>/`, a second `Sampler` thread and `CircularBuffer` are launched automatically (4-thread mode).
 - **Detector:** Inspects every sample in order, detects rising edges on vibrations (`< threshold` → `>= threshold`), tracks overlapping capture windows across active sensors, flushes truncated windows at EOF, and closes the capture queue.
