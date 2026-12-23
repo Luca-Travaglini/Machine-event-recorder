@@ -18,6 +18,7 @@ public:
 
 private:
     bool write_capture(const Capture& capture) const;
+    static const char* sensor_to_string(SensorType sensor);
 
     std::string output_dir_;
     int write_ms_;

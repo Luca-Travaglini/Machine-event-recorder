@@ -23,8 +23,8 @@ flowchart LR
     EL --> LOG["events.csv"]
 ```
 
-- **Sampler:** Replays samples on `std::chrono::steady_clock` at the configured sampling interval and signals end-of-input.
-- **Detector:** Inspects every sample in order, detects rising edges (`< threshold` → `>= threshold`), tracks overlapping capture windows, flushes truncated windows at EOF, and closes the capture queue.
+- **Sampler:** Replays samples on `std::chrono::steady_clock` at the configured sampling interval and signals end-of-input. When `temperature.csv` is present in `<input_dir>/`, a second `Sampler` thread and `CircularBuffer` are launched automatically (4-thread mode).
+- **Detector:** Inspects every sample in order, detects rising edges on vibrations (`< threshold` → `>= threshold`), tracks overlapping capture windows across active sensors, flushes truncated windows at EOF, and closes the capture queue.
 - **Writer:** Writes one capture file at a time outside all locks while detection continues concurrently.
 
 ## Quick Start
@@ -40,9 +40,11 @@ cmake -S . -B build && cmake --build build
 ### 2. Run Built-In Scenarios (`make`)
 
 ```bash
-make -C build scenario_a   # Overlapping windows with slow writer
-make -C build scenario_b   # Start-of-signal and EOF truncation
-make -C build scenario_c   # No alarms (header-only events.csv)
+make -C build scenario_a          # Overlapping windows with slow writer
+make -C build scenario_b          # Start-of-signal and EOF truncation
+make -C build scenario_c          # No alarms (header-only events.csv)
+make -C build scenario_temp_full  # Two-sensor mode (full temperature stream, indices 0..10)
+make -C build scenario_temp_short # Two-sensor mode (temperature stream ends at index 7)
 ```
 
 Each `make` target runs one test at a time, automatically clears `./output/` and writes results into `./output/<scenario_name>/`, and does not recompile C++ code unless source files changed.
@@ -87,7 +89,8 @@ rm -rf output && ./build/recorder ~/my_test
 | :--- | :--- | :--- |
 | `config.txt` | `<input_dir>/` | `key=value` lines: `threshold` (`> 0`), `pre_samples` (`>= 0`), `post_samples` (`>= 0`), `sample_ms` (`> 0`), `write_ms` (`>= 0`). |
 | `vibrations.csv` | `<input_dir>/` | Header `value`, followed by one finite real number per line (first row is sample `0`). |
-| `capture_<id>.csv` | `output/<input_name>/` (or `output/`) | Header `sample_index,value`, one file per alarm (`id` starting at `1`) in ascending index order. |
+| `temperature.csv` *(optional)* | `<input_dir>/` | Same `value` header and format as `vibrations.csv`; when present, enables 4-thread two-sensor mode. |
+| `capture_<id>.csv` | `output/<input_name>/` (or `output/`) | Header `sample_index,value` in base mode, or `sample_index,sensor,value` (`temperature` before `vibrations` on equal indices) in two-sensor mode. |
 | `events.csv` | `output/<input_name>/` (or `output/`) | Header `event,alarm_id,trigger_index,elapsed_ms`, logging `alarm`, `ready`, `write_start`, and `saved` in causal order. |
 
 ## Project Layout
@@ -100,10 +103,12 @@ rm -rf output && ./build/recorder ~/my_test
 │   └── main.cpp               # CLI parsing, setup, and thread lifecycle
 ├── include/                   # Public headers (Types, ConfigLoader, monitors, workers)
 ├── src/                       # Implementations compiled into recorder_core
-├── tests/                     # Read-only Scenario A, B, C and custom input fixtures
+├── tests/                     # Read-only Scenario A, B, C, two-sensor, and custom input fixtures
 │   ├── scenario_a/
 │   ├── scenario_b/
-│   └── scenario_c/
+│   ├── scenario_c/
+│   ├── scenario_temp_full/
+│   └── scenario_temp_short/
 ├── output/                    # Generated runtime outputs (git-ignored)
 └── docs/                      # Architecture decisions and AI usage log
 ```

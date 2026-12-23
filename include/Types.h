@@ -16,10 +16,22 @@ struct Config {
     int write_ms{0};
 };
 
+enum class SensorType {
+    vibrations,
+    temperature
+};
+
+struct CaptureSample {
+    int sample_index{0};
+    SensorType sensor{SensorType::vibrations};
+    double value{0.0};
+};
+
 struct Capture {
     int alarm_id{0};
     int trigger_index{0};
-    std::vector<Sample> samples{};
+    bool has_temperature{false};
+    std::vector<CaptureSample> samples{};
 };
 
 enum class EventType {

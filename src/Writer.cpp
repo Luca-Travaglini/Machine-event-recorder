@@ -44,9 +44,18 @@ bool Writer::write_capture(const Capture& capture) const {
         return false;
     }
 
-    out << "sample_index,value\n";
-    for (const Sample& sample : capture.samples) {
-        out << sample.sample_index << ',' << sample.value << '\n';
+    if (capture.has_temperature) {
+        out << "sample_index,sensor,value\n";
+        for (const CaptureSample& sample : capture.samples) {
+            out << sample.sample_index << ','
+                << sensor_to_string(sample.sensor) << ','
+                << sample.value << '\n';
+        }
+    } else {
+        out << "sample_index,value\n";
+        for (const CaptureSample& sample : capture.samples) {
+            out << sample.sample_index << ',' << sample.value << '\n';
+        }
     }
 
     out.flush();
@@ -58,4 +67,14 @@ bool Writer::write_capture(const Capture& capture) const {
     }
 
     return true;
+}
+
+const char* Writer::sensor_to_string(SensorType sensor) {
+    switch (sensor) {
+        case SensorType::temperature:
+            return "temperature";
+        case SensorType::vibrations:
+            return "vibrations";
+    }
+    return "unknown";
 }
