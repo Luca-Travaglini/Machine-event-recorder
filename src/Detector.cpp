@@ -42,17 +42,6 @@ void Detector::operator()() {
     capture_queue_.set_done();
 }
 
-bool Detector::check_rising_edge(double value) {
-    if (armed_ && value >= config_.threshold) {
-        armed_ = false;
-        return true;
-    }
-    if (!armed_ && value < config_.threshold) {
-        armed_ = true;
-    }
-    return false;
-}
-
 void Detector::process_vibration(const Sample& vib) {
     const std::size_t existing{open_captures_.size()};
     if (check_rising_edge(vib.value)) {
@@ -78,6 +67,17 @@ void Detector::process_temperature(const Sample& temp) {
 
     last_temp_index_ = temp.sample_index;
     update_history(temp_history_, temp);
+}
+
+bool Detector::check_rising_edge(double value) {
+    if (armed_ && value >= config_.threshold) {
+        armed_ = false;
+        return true;
+    }
+    if (!armed_ && value < config_.threshold) {
+        armed_ = true;
+    }
+    return false;
 }
 
 Detector::OpenCapture Detector::start_capture(const Sample& trigger_sample) {

@@ -28,7 +28,7 @@ flowchart LR
     D -->|"alarm, ready"| EL["EventLogger (mutex)"]
     W -->|"write_start, saved"| EL
 
-    subgraph OUT["output/ (or output/&lt;name&gt;/)"]
+    subgraph OUT["output/"]
         CAP["capture_&lt;id&gt;.csv (3 cols with temp, else 2 cols)"]
         LOG["events.csv"]
     end
@@ -117,6 +117,7 @@ rm -rf output && ./build/recorder ~/my_test
 ```text
 .
 ├── CMakeLists.txt
+├── Machine_Event_Recorder_Design_Document.pdf
 ├── README.md
 ├── app/
 │   └── main.cpp               # CLI parsing, setup, and thread lifecycle
@@ -128,8 +129,7 @@ rm -rf output && ./build/recorder ~/my_test
 │   ├── scenario_c/
 │   ├── scenario_temp_full/
 │   └── scenario_temp_short/
-├── output/                    # Generated runtime outputs (git-ignored)
-└── docs/                      # Architecture decisions and AI usage log
+└──  output/                    # Generated runtime outputs (git-ignored)
 ```
 
-See [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md) for concurrency invariants and design trade-offs.
+See [Machine_Event_Recorder_Travaglini_Luca.pdf](Machine_Event_Recorder_Travaglini_Luca.pdf) for architecture details, synchronization, test results, and AI tools usage.
